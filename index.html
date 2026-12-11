@@ -1,0 +1,2025 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>光纖不同芯線接續快速轉換小工具 | Fiber Optic Splicing Core Mapper</title>
+
+    <!-- PWA 獨立全螢幕與 iOS 主畫面支援 Meta 標籤 -->
+    <meta name="application-name" content="光纖芯線轉換">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="光纖芯線轉換">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta id="themeColorMeta" name="theme-color" content="#f8fafc">
+    <meta name="description" content="專為現場光纖熔接工程師設計的台灣電信12色碼與216c/96c/48c接續快速轉換PWA離線工具">
+    <link id="pwaManifestLink" rel="manifest" href="">
+    <link id="appleTouchIconLink" rel="apple-touch-icon" href="">
+    <link id="faviconLink" rel="icon" type="image/png" href="">
+
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts Noto Sans TC 與 JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e2e',
+                            900: '#0f172a',
+                            950: '#090d16',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 等寬數字對齊 */
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+        /* 隱藏數字輸入框預設上下箭頭 */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+        /* 橫向捲動條隱藏 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* 觸控按鈕點擊微縮回饋 */
+        .tap-active:active {
+            transform: scale(0.96);
+        }
+        /* 216c 斷面圖高亮管束呼吸發光動畫 */
+        @keyframes pulseTubeRing {
+            0%, 100% { stroke-opacity: 1; filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.98)); }
+            50% { stroke-opacity: 0.35; filter: drop-shadow(0 0 2px rgba(245, 158, 11, 0.35)); }
+        }
+        .active-tube-glow {
+            animation: pulseTubeRing 1.3s infinite ease-in-out;
+        }
+        .svg-tube-btn {
+            cursor: pointer;
+            transition: opacity 0.15s ease;
+        }
+        .svg-tube-btn:hover {
+            opacity: 0.85;
+        }
+    </style>
+</head>
+<body id="appBody" class="bg-slate-100 text-slate-900 font-sans antialiased selection:bg-amber-400 selection:text-slate-950 pb-20 transition-colors duration-200">
+
+    <!-- 頂部固定導覽列 -->
+    <header id="topHeader" class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b-2 border-slate-300 px-3 py-2.5 shadow-sm transition-colors">
+        <div class="max-w-2xl mx-auto flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center shadow-md shadow-amber-500/20 shrink-0">
+                    <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                    </svg>
+                </div>
+                <div class="truncate">
+            <!-- 右側功能：PWA 離線/安裝狀態 + 戶外強光/機房暗色切換 + 進度徽章 -->
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="handlePwaInstallClick()" id="pwaInstallBtn" title="離線支援與安裝到手機桌面"
+                    class="tap-active flex items-center gap-1 px-2 py-1.5 rounded-xl border-2 text-xs font-black bg-sky-100 border-sky-400 text-sky-900 hover:bg-sky-200 transition shadow-sm">
+                    <span id="pwaStatusDot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span id="pwaBtnText">安裝App</span>
+                </button>
+                <button onclick="toggleThemeMode()" id="themeToggleBtn" title="切換戶外強光 / 機房暗色模式"
+                    class="tap-active flex items-center gap-1 px-2 py-1.5 rounded-xl border-2 text-xs font-black bg-slate-900 border-slate-900 text-amber-300 hover:bg-slate-800 transition shadow-sm">
+                    <span id="themeIcon">🌙</span>
+                    <span id="themeText" class="hidden sm:inline">機房暗色</span>
+                </button>
+                <div id="progressBadge" class="bg-emerald-600 border border-emerald-700 px-2 py-1.5 rounded-xl text-xs font-mono tabular-nums font-black text-white shadow-sm">
+                    0/48
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-2xl mx-auto px-3 pt-3 space-y-3.5">
+
+        <!-- 1. 一鍵快速常用組合區 -->
+        <section aria-label="快速常用組合">
+            <div class="flex items-center justify-between mb-1.5 px-0.5">
+                <span id="presetLabel" class="text-xs font-black text-slate-700 flex items-center gap-1">
+                    <svg class="w-3.5 h-3.5 text-amber-500" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                    快速常用組合（一鍵套用）
+                </span>
+                <button onclick="togglePanel('configPanel')" id="toggleConfigBtn" class="tap-active text-xs font-black text-sky-700 bg-sky-100 hover:bg-sky-200 border border-sky-300 flex items-center gap-1 py-1 px-2.5 rounded-lg transition">
+                    <span id="configToggleText">收合接續參數 ▲</span>
+                </button>
+            </div>
+            <div id="presetContainer" class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                <!-- JS 動態生成 5 組常用按鈕 -->
+            </div>
+        </section>
+
+        <!-- 2. 可收合自訂接續參數面板（左側局端、右側用戶端） -->
+        <section id="configPanel" class="theme-card bg-white border-2 border-slate-300 rounded-2xl p-3.5 shadow-md space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-2 theme-border">
+                <h2 class="text-sm font-black text-amber-600 flex items-center gap-1.5">
+                    <span>⚙️ 接續參數設定（局端 ↔ 用戶端）</span>
+                </h2>
+                <span class="text-[11px] font-bold text-slate-500 theme-muted">選總芯數自動連動每管芯數</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <!-- 左側卡片：A端 = 局端（主幹纜） -->
+                <div class="theme-subcard bg-slate-50 border-2 border-amber-400/80 rounded-xl p-3 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-xs font-black px-2.5 py-0.5 rounded-md bg-amber-500 text-slate-950 shadow-sm">局端</span>
+                            <span class="text-xs font-bold text-slate-600 theme-muted">主幹纜</span>
+                        </div>
+                        <span id="coTubeRuleBadge" class="text-[11px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+                            🔒 固定 12 芯/管
+                        </span>
+                    </div>
+
+                    <!-- 局端總芯數 & 每管芯數 -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label for="coTotalSelect" class="block text-[11px] font-black text-slate-600 theme-muted mb-1">總芯數</label>
+                            <select id="coTotalSelect" onchange="handleTotalChange('co')" class="theme-input w-full bg-white border-2 border-slate-300 rounded-lg px-2 py-1.5 text-xs sm:text-sm font-mono tabular-nums font-black text-slate-900 focus:border-amber-500 focus:outline-none">
+                                <option value="216">216 芯</option>
+                                <option value="100">100 芯</option>
+                                <option value="96" selected>96 芯</option>
+                                <option value="48">48 芯</option>
+                                <option value="24">24 芯</option>
+                                <option value="12">12 芯</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="coTubeSelect" class="block text-[11px] font-black text-slate-600 theme-muted mb-1">每管芯數</label>
+                            <select id="coTubeSelect" onchange="handleTubeChange('co')" disabled class="theme-input w-full bg-slate-200 border-2 border-slate-300 rounded-lg px-2 py-1.5 text-xs sm:text-sm font-mono tabular-nums font-black text-slate-700 disabled:opacity-85 disabled:cursor-not-allowed focus:border-amber-500 focus:outline-none">
+                                <option value="12" selected>12 芯 / 管</option>
+                                <option value="6">6 芯 / 管</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- 局端起始芯號 & 結束芯號 -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label for="coStartInput" class="block text-[11px] font-black text-slate-600 theme-muted mb-1">起始芯號</label>
+                            <input type="number" id="coStartInput" value="49" min="1" max="216" onchange="handleRangeChange('co', 'start')" class="theme-input w-full bg-white border-2 border-slate-300 rounded-lg px-2 py-1.5 text-center font-mono tabular-nums font-black text-slate-900 focus:border-amber-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label for="coEndInput" class="block text-[11px] font-black text-slate-600 theme-muted mb-1">結束芯號</label>
+                            <input type="number" id="coEndInput" value="96" min="1" max="216" onchange="handleRangeChange('co', 'end')" class="theme-input w-full bg-white border-2 border-slate-300 rounded-lg px-2 py-1.5 text-center font-mono tabular-nums font-black text-slate-900 focus:border-amber-500 focus:outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右側卡片：B端 = 用戶端（分支纜） -->
+                <div class="theme-subcard bg-slate-50 border-2 border-sky-400/80 rounded-xl p-3 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-xs font-black px-2.5 py-0.5 rounded-md bg-sky-600 text-white shadow-sm">用戶端</span>
+                            <span class="text-xs font-bold text-slate-600 theme-muted">分支纜</span>
+                        </div>
+                        <span id="userTubeRuleBadge" class="text-[11px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+                            🔒 固定 6 芯/管
+                        </span>
+                    </div>
+
+                    <!-- 用戶端總芯數 & 每管芯數 -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label for="userTotalSelect" class="block text-[11px] font-black text-slate-600 theme-muted mb-1">總芯數</label>
+                            <select id="userTotalSelect" onchange="handleTotalChange('user')" class="theme-input w-full bg-white border-2 border-slate-300 rounded-lg px-2 py-1.5 text-xs sm:text-sm font-mono tabular-nums font-black text-slate-900 focus:border-sky-500 focus:outline-none">
+                                <option value="216">216 芯</option>
+                                <option value="100">100 芯</option>
+                                <option value="96">96 芯</option>
+                                <option value="48" selected>48 芯</option>
+                                <option value="24">24 芯</option>
+                                <option value="12">12 芯</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="userTubeSelect" class="block text-[11px] font-black text-slate-600 theme-muted mb-1">每管芯數</label>
+                            <select id="userTubeSelect" onchange="handleTubeChange('user')" disabled class="theme-input w-full bg-slate-200 border-2 border-slate-300 rounded-lg px-2 py-1.5 text-xs sm:text-sm font-mono tabular-nums font-black text-slate-700 disabled:opacity-85 disabled:cursor-not-allowed focus:border-sky-500 focus:outline-none">
+                                <option value="12">12 芯 / 管</option>
+                                <option value="6" selected>6 芯 / 管</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- 用戶端起始芯號 & 結束芯號 -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label for="userStartInput" class="block text-[11px] font-black text-slate-600 theme-muted mb-1">起始芯號</label>
+                            <input type="number" id="userStartInput" value="1" min="1" max="216" onchange="handleRangeChange('user', 'start')" class="theme-input w-full bg-white border-2 border-slate-300 rounded-lg px-2 py-1.5 text-center font-mono tabular-nums font-black text-slate-900 focus:border-sky-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label for="userEndInput" class="block text-[11px] font-black text-slate-600 theme-muted mb-1">結束芯號</label>
+                            <input type="number" id="userEndInput" value="48" min="1" max="216" onchange="handleRangeChange('user', 'end')" class="theme-input w-full bg-white border-2 border-slate-300 rounded-lg px-2 py-1.5 text-center font-mono tabular-nums font-black text-slate-900 focus:border-sky-500 focus:outline-none">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 216c 內圈 6 管 / 外圈 12 管色序檢視與點擊交換微調工具（選用 216c 時顯示） -->
+            <div id="config216CustomBox" class="hidden theme-subcard bg-slate-50 border-2 border-indigo-300 rounded-xl p-3 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 theme-border pb-1.5">
+                    <div class="flex items-center gap-1.5">
+                        <span class="px-2 py-0.5 rounded bg-indigo-600 text-white text-[11px] font-black">216c 管序微調</span>
+                        <span class="text-xs font-black">點擊兩管可互換位置（防特殊廠牌光纜色序差異）</span>
+                    </div>
+                    <button onclick="reset216Orders()" class="tap-active text-[11px] font-black px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 border border-slate-400">
+                        ↺ 還原標準順序
+                    </button>
+                </div>
+
+                <!-- 內圈 6 管可點擊微調 -->
+                <div>
+                    <div class="text-[11px] font-black text-sky-700 mb-1">內圈 6 管（第 1～6 管，芯號 1～72）：</div>
+                    <div id="editInner216List" class="flex flex-wrap gap-1.5"></div>
+                </div>
+
+                <!-- 外圈 12 管可點擊微調 -->
+                <div>
+                    <div class="text-[11px] font-black text-amber-700 mb-1">外圈 12 管（第 7～18 管，芯號 73～216）：</div>
+                    <div id="editOuter216List" class="flex flex-wrap gap-1.5"></div>
+                </div>
+            </div>
+
+            <!-- 兩端接續數量不一致警告列 (預設隱藏) -->
+            <div id="spanMismatchAlert" class="hidden rounded-xl bg-amber-100 border-2 border-amber-500 px-3 py-2 text-xs font-black text-amber-950 flex items-center justify-between gap-2">
+                <span id="spanMismatchText">⚠️ 局端與用戶端區間芯數不一致，目前自動對齊前 48 芯進行轉換。</span>
+                <button onclick="autoAlignRanges()" class="tap-active shrink-0 px-2.5 py-1 rounded-lg bg-amber-600 text-white hover:bg-amber-700 text-[11px] font-black">
+                    自動對齊結束芯號
+                </button>
+            </div>
+        </section>
+
+        <!-- 3. 216c 內圈 6 管 + 外圈 12 管 即時互動式 SVG 斷面圖 (當局端或用戶端為 216 芯時自動顯示) -->
+        <section id="layer216Section" class="hidden theme-card bg-white border-2 border-indigo-400 rounded-2xl p-3.5 shadow-md space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2 theme-border">
+                <div class="flex items-center gap-2">
+                    <span class="px-2.5 py-0.5 rounded-md bg-indigo-600 text-white text-xs font-black shadow-sm">216c 斷面圖</span>
+                    <h2 class="text-sm font-black">內圈 6 管 (1-72) ＋ 外圈 12 管 (73-216)</h2>
+                </div>
+                <span id="active216SideBadge" class="text-[11px] font-black px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">
+                    監控中：局端 216c
+                </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+                <!-- 左側：即時 216c 互動式斷面管束 SVG 圓環圖 -->
+                <div class="sm:col-span-5 flex flex-col items-center justify-center bg-slate-900 rounded-xl p-2.5 border-2 border-slate-700 shadow-inner">
+                    <svg id="cableCrossSectionSvg" viewBox="0 0 260 260" class="w-52 h-52 select-none">
+                        <!-- 由 JS 動態繪製外護套、中心FRP、內圈6管(1~6)、外圈12管(7~18) -->
+                    </svg>
+                    <div class="text-[11px] font-bold text-amber-300 text-center mt-1">
+                        👆 點擊圓環任意管束可直接跳轉該管第 1 芯
+                    </div>
+                    <div id="active216SpanLabel" class="text-[10px] font-mono tabular-nums font-bold text-slate-300 text-center mt-0.5">
+                        接續涵蓋：第 1 管 ～ 第 8 管
+                    </div>
+                </div>
+
+                <!-- 右側：216c 內圈 6 管 & 外圈 12 管色序總覽 -->
+                <div class="sm:col-span-7 space-y-2">
+                    <!-- 內圈 6 管 (1~6管, 1~72芯) -->
+                    <div class="theme-subcard bg-slate-50 rounded-xl p-2.5 border border-slate-300">
+                        <div class="text-xs font-black text-sky-700 mb-1.5 flex justify-between">
+                            <span>【內圈 6 管】第 1～6 管</span>
+                            <span class="font-mono tabular-nums text-[11px]">芯號 1～72</span>
+                        </div>
+                        <div id="inner216List" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+
+                    <!-- 外圈 12 管 (7~18管, 73~216芯) -->
+                    <div class="theme-subcard bg-slate-50 rounded-xl p-2.5 border border-slate-300">
+                        <div class="text-xs font-black text-amber-700 mb-1.5 flex justify-between">
+                            <span>【外圈 12 管】第 7～18 管</span>
+                            <span class="font-mono tabular-nums text-[11px]">芯號 73～216</span>
+                        </div>
+                        <div id="outer216List" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. 主查詢介面與單手施工操作區 -->
+        <section class="theme-card bg-white border-2 border-slate-300 rounded-2xl p-3.5 sm:p-4 shadow-lg space-y-3.5">
+            
+            <!-- 目前對接摘要列 + 雙向反查切換按鈕 -->
+            <div class="theme-subcard flex items-center justify-between gap-2 bg-slate-100 px-3 py-2 rounded-xl border border-slate-300">
+                <div class="text-xs sm:text-sm font-black font-mono tabular-nums truncate" id="activeRuleSummary">
+                    局端 96c(49-96) <span class="text-amber-600 mx-1">➔</span> 用戶端 48c(1-48)
+                </div>
+                <button onclick="toggleDirection()" id="directionBtn" class="tap-active shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                    </svg>
+                    <span id="directionLabel">局端 ➔ 用戶端</span>
+                </button>
+            </div>
+
+            <!-- 超大數字輸入框 + 四顆單手大尺寸觸控按鈕 (-1管 / -1芯 / +1芯 / +1管) -->
+            <div>
+                <div class="flex justify-between items-center mb-1.5 px-1">
+                    <label for="coreInput" id="inputPromptLabel" class="text-xs sm:text-sm font-black text-amber-700">
+                        輸入 局端 (96c) 芯線編號：
+                    </label>
+                    <span id="validRangeHint" class="text-xs font-mono tabular-nums font-black text-slate-600 theme-muted">有效範圍: 49 ~ 96</span>
+                </div>
+
+                <div class="grid grid-cols-12 gap-1.5 sm:gap-2 items-stretch h-16 sm:h-20">
+                    <!-- -1管 -->
+                    <button onclick="stepCore(-1, true)" aria-label="上一管" class="tap-active col-span-2 bg-slate-200 hover:bg-slate-300 border-2 border-slate-400 rounded-xl flex flex-col items-center justify-center text-slate-900 shadow-sm transition select-none">
+                        <span class="text-sm sm:text-base font-mono font-black leading-none">-1管</span>
+                        <span class="text-[10px] text-slate-600 font-mono tabular-nums font-black mt-1" id="stepMinusTubeHint">(-12芯)</span>
+                    </button>
+
+                    <!-- -1芯 -->
+                    <button onclick="stepCore(-1, false)" aria-label="上一芯" class="tap-active col-span-2 bg-slate-800 hover:bg-slate-700 border-2 border-slate-700 rounded-xl flex flex-col items-center justify-center text-white shadow transition select-none">
+                        <span class="text-base sm:text-lg font-mono font-black leading-none">-1芯</span>
+                        <span class="text-[10px] text-slate-300 font-bold mt-1">上一芯</span>
+                    </button>
+
+                    <!-- 超大數字輸入框 -->
+                    <div class="col-span-4 relative">
+                        <input type="number" id="coreInput" value="50" inputmode="numeric" pattern="[0-9]*" oninput="handleCoreInput()" onfocus="this.select()"
+                            class="w-full h-full bg-slate-950 border-3 border-amber-500 focus:border-amber-400 rounded-xl text-center font-mono tabular-nums text-3xl sm:text-5xl font-black text-white focus:outline-none focus:ring-4 focus:ring-amber-400/30 shadow-inner">
+                    </div>
+
+                    <!-- +1芯 -->
+                    <button onclick="stepCore(1, false)" aria-label="下一芯" class="tap-active col-span-2 bg-amber-400 hover:bg-amber-300 border-2 border-amber-500 rounded-xl flex flex-col items-center justify-center text-slate-950 shadow transition select-none">
+                        <span class="text-base sm:text-lg font-mono font-black leading-none">+1芯</span>
+                        <span class="text-[10px] font-black mt-1">下一芯</span>
+                    </button>
+
+                    <!-- +1管 -->
+                    <button onclick="stepCore(1, true)" aria-label="下一管" class="tap-active col-span-2 bg-amber-500 hover:bg-amber-400 border-2 border-amber-600 rounded-xl flex flex-col items-center justify-center text-slate-950 shadow-sm transition select-none">
+                        <span class="text-sm sm:text-base font-mono font-black leading-none">+1管</span>
+                        <span class="text-[10px] font-mono tabular-nums font-black mt-1" id="stepPlusTubeHint">(+12芯)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 查詢結果主卡片（高對比深底展示色塊，戶外強光下最清晰） -->
+            <div id="resultCard" class="rounded-2xl bg-slate-900 border-2 border-emerald-500 p-4 shadow-xl transition-all">
+                <!-- 有效查詢結果 -->
+                <div id="validResultContent" class="space-y-3">
+                    <div class="flex flex-col items-center text-center">
+                        <span id="targetDirectionBadge" class="text-xs font-black tracking-wider px-3 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 mb-1.5">
+                            對應 用戶端（分支纜）接續位置
+                        </span>
+                        
+                        <!-- 最上方大字精簡代號 e.g. 48c(2) 藍(2) -->
+                        <div id="targetCompactCode" class="font-mono tabular-nums text-2xl sm:text-4xl font-black text-white tracking-tight my-1 drop-shadow">
+                            48c(2) 藍(2)
+                        </div>
+                    </div>
+
+                    <!-- 下方並排顯示：來源端 與 目標端 的管束色塊及芯線色塊 -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                        <!-- 來源端卡片 -->
+                        <div class="bg-slate-950/90 border border-slate-700 rounded-xl p-3 space-y-2">
+                            <div class="flex items-center justify-between border-b border-slate-800 pb-1.5">
+                                <span id="srcSideTitle" class="text-xs font-black text-amber-400">來源：局端 (主幹纜)</span>
+                                <span id="srcCoreTag" class="font-mono tabular-nums text-sm font-black text-white">96c(50)</span>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-1.5" id="srcBadgesContainer">
+                                <!-- JS 動態生成管束色塊 + 芯線色塊 -->
+                            </div>
+                        </div>
+
+                        <!-- 目標端卡片 -->
+                        <div class="bg-slate-950/90 border-2 border-sky-400/80 rounded-xl p-3 space-y-2">
+                            <div class="flex items-center justify-between border-b border-slate-800 pb-1.5">
+                                <span id="dstSideTitle" class="text-xs font-black text-sky-400">目標：用戶端 (分支纜)</span>
+                                <span id="dstCoreTag" class="font-mono tabular-nums text-sm font-black text-sky-300">48c(2)</span>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-1.5" id="dstBadgesContainer">
+                                <!-- JS 動態生成管束色塊 + 芯線色塊 -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 超出範圍錯誤提醒 -->
+                <div id="errorResultContent" class="hidden py-4 text-center space-y-2">
+                    <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-red-500/20 text-red-400 border border-red-500/40 mb-1">
+                        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                    </div>
+                    <h3 id="errorTitle" class="text-lg font-black text-red-400">超出目前對接範圍</h3>
+                    <p id="errorDesc" class="text-xs text-slate-300 font-bold">請輸入有效範圍內的芯線編號</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. 台灣電信標準 12 色碼表參考 (可展開/收合) -->
+        <section class="theme-card bg-white border-2 border-slate-300 rounded-2xl overflow-hidden shadow-sm">
+            <button onclick="togglePanel('colorCodePanel')" class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-500/5 transition">
+                <div class="flex items-center gap-2">
+                    <span class="flex -space-x-1">
+                        <span class="w-3.5 h-3.5 rounded-full bg-[#1D4ED8] ring-1 ring-white"></span>
+                        <span class="w-3.5 h-3.5 rounded-full bg-[#FACC15] ring-1 ring-white"></span>
+                        <span class="w-3.5 h-3.5 rounded-full bg-[#15803D] ring-1 ring-white"></span>
+                        <span class="w-3.5 h-3.5 rounded-full bg-[#DC2626] ring-1 ring-white"></span>
+                        <span class="w-3.5 h-3.5 rounded-full bg-[#7E22CE] ring-1 ring-white"></span>
+                    </span>
+                    <span class="text-sm font-black">台灣電信標準 12 色碼表（藍黃綠紅紫白棕黑水藍橘粉紅灰）</span>
+                </div>
+                <span id="colorPanelArrow" class="text-xs font-black text-slate-500 shrink-0 ml-2">展開 ▼</span>
+            </button>
+
+            <div id="colorCodePanel" class="hidden border-t border-slate-200 theme-border p-3.5 space-y-2.5">
+                <p class="text-xs text-slate-600 theme-muted font-bold">精準依序 1～12 色（黃、白、水藍、粉紅採用高對比深黑字與深色外框）：</p>
+                <div id="colorGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                    <!-- JS 動態生成 12 色色卡 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- 6. 完整對照速查表與熔接進度紀錄 -->
+        <section class="theme-card bg-white border-2 border-slate-300 rounded-2xl p-3.5 shadow-md space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 theme-border pb-2.5">
+                <div>
+                    <h2 class="text-sm font-black flex items-center gap-1.5">
+                        <span>📋 熔接進度檢核表與完整對照</span>
+                    </h2>
+                    <p class="text-[11px] text-slate-600 theme-muted font-bold mt-0.5">點擊左側核取方塊打勾「已熔接」、點擊任一列帶入上方查詢</p>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button onclick="clearCompleted()" class="tap-active text-xs font-black text-slate-700 bg-slate-200 hover:bg-slate-300 border border-slate-400 px-2.5 py-1.5 rounded-xl transition">
+                        清除勾選
+                    </button>
+                    <button onclick="copyTableToClipboard()" class="tap-active text-xs font-black text-white px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 flex items-center gap-1 shadow transition">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+                        複製 LINE 施工對照表
+                    </button>
+                </div>
+            </div>
+
+            <!-- 進度統計條 + 依「局端管束」篩選器 -->
+            <div class="space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-black">
+                    <span class="text-slate-700 theme-muted font-mono tabular-nums" id="progressText">施工進度：0 / 48 芯 (0%)</span>
+                    <select id="coTubeFilterSelect" onchange="renderMappingTable()" class="theme-input bg-slate-100 border-2 border-slate-300 rounded-xl px-2.5 py-1 text-xs font-black text-amber-700 focus:outline-none">
+                        <option value="all">顯示全部芯線</option>
+                    </select>
+                </div>
+                <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden border border-slate-300">
+                    <div id="progressBarFill" class="h-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- 速查列表容器 -->
+            <div id="mappingList" class="space-y-1.5 max-h-[55vh] overflow-y-auto pr-0.5">
+                <!-- 由 JS 動態生成 -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 浮動 Toast 訊息提示框 -->
+    <div id="toastMsg" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200 bg-slate-900 text-white border border-slate-700 px-4 py-2.5 rounded-full shadow-2xl text-xs font-black flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+        <span id="toastText">提示訊息</span>
+    </div>
+
+    <!-- PWA 安裝到手機桌面 & 100% 離線使用說明彈窗 -->
+    <div id="pwaHelpModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closePwaModal()">
+        <div class="bg-white text-slate-900 border-2 border-slate-300 rounded-2xl max-w-md w-full p-4 sm:p-5 shadow-2xl space-y-3.5 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
+                <div class="flex items-center gap-2.5">
+                    <img id="modalAppIconPreview" alt="光纖芯線轉換 App 圖示" class="w-10 h-10 rounded-xl shadow border border-slate-300 bg-slate-900">
+                    <div>
+                        <h3 class="text-base font-black text-slate-900">安裝到手機桌面（100% 離線可用）</h3>
+                        <p id="offlineCacheStatusText" class="text-[11px] font-black text-emerald-700">● 離線快取引擎已啟動（機房/人孔無網路可正常運作）</p>
+                    </div>
+                </div>
+                <button onclick="closePwaModal()" class="tap-active w-8 h-8 rounded-full bg-slate-200 hover:bg-slate-300 font-black text-slate-700 flex items-center justify-center">✕</button>
+            </div>
+
+            <!-- 若瀏覽器支援原生一鍵安裝，顯示專屬按鈕 -->
+            <div id="nativeInstallBanner" class="hidden bg-amber-100 border-2 border-amber-500 rounded-xl p-3 flex items-center justify-between gap-2">
+                <span class="text-xs font-black text-amber-950">此裝置支援一鍵直接安裝為獨立 App！</span>
+                <button onclick="triggerNativeInstallPrompt()" class="tap-active shrink-0 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black shadow">
+                    立即安裝
+                </button>
+            </div>
+
+            <div class="space-y-2.5 text-xs">
+                <!-- iOS Safari 安裝步驟 -->
+                <div class="bg-slate-50 border border-slate-300 rounded-xl p-3 space-y-1">
+                    <div class="font-black text-sky-800 text-sm flex items-center gap-1.5">
+                        <span>🍎 iPhone / iPad（Safari 瀏覽器）</span>
+                    </div>
+                    <ol class="list-decimal list-inside space-y-1 text-slate-700 font-bold leading-relaxed">
+                        <li>使用 <strong>Safari</strong> 開啟本工具網址。</li>
+                        <li>點擊螢幕下方（或右上角）的 <strong>「分享」按鈕（方框向上箭頭 ⬆️）</strong>。</li>
+                        <li>往下滑動選單，點擊 <strong>「加入主畫面」</strong> ➔ 右上角按 <strong>「新增」</strong> 即可全螢幕離線使用。</li>
+                    </ol>
+                </div>
+
+                <!-- Android Chrome 安裝步驟 -->
+                <div class="bg-slate-50 border border-slate-300 rounded-xl p-3 space-y-1">
+                    <div class="font-black text-emerald-800 text-sm flex items-center gap-1.5">
+                        <span>🤖 Android 手機（Chrome 瀏覽器）</span>
+                    </div>
+                    <ol class="list-decimal list-inside space-y-1 text-slate-700 font-bold leading-relaxed">
+                        <li>使用 <strong>Chrome</strong> 開啟本工具網址。</li>
+                        <li>點擊右上角 <strong>「⋮」選單</strong> ➔ 選擇 <strong>「安裝應用程式」</strong> 或 <strong>「加到主畫面」</strong>。</li>
+                        <li>系統會自動建立獨立 App 圖示，無網址列且支援完全斷網使用。</li>
+                    </ol>
+                </div>
+
+                <!-- 打包成實體 .apk 說明 -->
+                <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3 space-y-1">
+                    <div class="font-black text-indigo-900 text-xs">📦 進階：如何匯出實體 Android .apk 安裝檔？</div>
+                    <p class="text-[11px] text-indigo-800 font-bold leading-relaxed">
+                        本程式已內建完整 <code class="bg-white px-1 rounded border">Manifest</code> 與 <code class="bg-white px-1 rounded border">Service Worker</code>。只要將此 HTML 部署至免費靜態空間（如 GitHub Pages / Cloudflare Pages），再將網址貼入微軟免費工具 <strong>PWABuilder.com</strong>，即可直接一鍵下載已簽章的 <strong>Android .apk</strong> 安裝檔。
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex justify-end pt-1">
+                <button onclick="closePwaModal()" class="tap-active w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black">
+                    我知道了，返回工具
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 1. 台灣電信標準 12 色碼表（精準依序）
+         */
+        const TW_STANDARD_COLORS = [
+            { id: 1,  name: '藍',   hex: '#1D4ED8', textHex: '#FFFFFF', borderHex: '#60A5FA' },
+            { id: 2,  name: '黃',   hex: '#FACC15', textHex: '#111827', borderHex: '#854D0E' },
+            { id: 3,  name: '綠',   hex: '#15803D', textHex: '#FFFFFF', borderHex: '#4ADE80' },
+            { id: 4,  name: '紅',   hex: '#DC2626', textHex: '#FFFFFF', borderHex: '#FCA5A5' },
+            { id: 5,  name: '紫',   hex: '#7E22CE', textHex: '#FFFFFF', borderHex: '#D8B4FE' },
+            { id: 6,  name: '白',   hex: '#FFFFFF', textHex: '#111827', borderHex: '#64748B' },
+            { id: 7,  name: '棕',   hex: '#78350F', textHex: '#FFFFFF', borderHex: '#D97706' },
+            { id: 8,  name: '黑',   hex: '#111827', textHex: '#FFFFFF', borderHex: '#94A3B8' },
+            { id: 9,  name: '水藍', hex: '#38BDF8', textHex: '#0F172A', borderHex: '#0284C7' },
+            { id: 10, name: '橘',   hex: '#EA580C', textHex: '#FFFFFF', borderHex: '#FDBA74' },
+            { id: 11, name: '粉紅', hex: '#F472B6', textHex: '#111827', borderHex: '#9D174D' },
+            { id: 12, name: '灰',   hex: '#64748B', textHex: '#FFFFFF', borderHex: '#CBD5E1' }
+        ];
+
+        const COLOR_MAP = {};
+        TW_STANDARD_COLORS.forEach(c => { COLOR_MAP[c.name] = c; });
+
+        // 216c 專屬標準結構：內圈 6 管 (1～6管，芯號 1～72) + 外圈 12 管 (7～18管，芯號 73～216)
+        const DEFAULT_INNER_216_TUBES = ['藍', '黃', '綠', '紅', '紫', '白'];
+        const DEFAULT_OUTER_216_TUBES = ['藍', '黃', '綠', '紅', '紫', '白', '棕', '黑', '水藍', '橘', '粉紅', '灰'];
+
+        // 5 組一鍵常用接續組合（預設查詢方向為局端 ➔ 用戶端，因此 defaultCoInput / defaultUserInput 皆精準對應）
+        const PRESETS = [
+            { label: '局端 96c(49-96) ↔ 用戶端 48c(1-48)',    coTotal: 96,  coStart: 49,  coEnd: 96,  coTube: 12, userTotal: 48, userStart: 1, userEnd: 48, userTube: 6,  defaultCoInput: 50, defaultUserInput: 2 },
+            { label: '局端 96c(1-48) ↔ 用戶端 48c(1-48)',     coTotal: 96,  coStart: 1,   coEnd: 48,  coTube: 12, userTotal: 48, userStart: 1, userEnd: 48, userTube: 6,  defaultCoInput: 1,  defaultUserInput: 1 },
+            { label: '局端 216c(1-96) ↔ 用戶端 96c(1-96)',    coTotal: 216, coStart: 1,   coEnd: 96,  coTube: 12, userTotal: 96, userStart: 1, userEnd: 96, userTube: 12, defaultCoInput: 1,  defaultUserInput: 1 },
+            { label: '局端 216c(73-168) ↔ 用戶端 96c(1-96)',  coTotal: 216, coStart: 73,  coEnd: 168, coTube: 12, userTotal: 96, userStart: 1, userEnd: 96, userTube: 12, defaultCoInput: 73, defaultUserInput: 1 },
+            { label: '局端 48c(25-48) ↔ 用戶端 24c(1-24)',    coTotal: 48,  coStart: 25,  coEnd: 48,  coTube: 6,  userTotal: 24, userStart: 1, userEnd: 24, userTube: 6,  defaultCoInput: 25, defaultUserInput: 1 }
+        ];
+
+        const STORAGE_KEY = 'tw_fiber_splice_mapper_v5';
+
+        // 應用程式核心狀態（預設：局端 96c(49-96) ↔ 用戶端 48c(1-48)，預設查詢方向為「局端 ➔ 用戶端」，預設輸入局端第 50 芯）
+        let state = {
+            coTotal: 96,
+            coTube: 12,
+            coStart: 49,
+            coEnd: 96,
+
+            userTotal: 48,
+            userTube: 6,
+            userStart: 1,
+            userEnd: 48,
+
+            inner216Order: [...DEFAULT_INNER_216_TUBES],
+            outer216Order: [...DEFAULT_OUTER_216_TUBES],
+
+            direction: 'coToUser', // 預設 'coToUser' (局端 ➔ 用戶端)，可切換為 'userToCo' (用戶端 ➔ 局端)
+            currentInput: 50,
+            theme: 'light',        // 預設 'light' (☀️ 戶外強光模式)，可切換 'dark' (🌙 機房暗色)
+            completedMap: {}
+        };
+
+        // 216c 管序交換暫存選擇狀態
+        let selectedSwap216 = null; // { layer: 'inner' | 'outer', idx: number }
+
+        /**
+         * 取得目前組合的唯一儲存 Key
+         */
+        function getCurrentRuleKey() {
+            return `CO_${state.coTotal}_${state.coTube}_${state.coStart}_${state.coEnd}__USR_${state.userTotal}_${state.userTube}_${state.userStart}_${state.userEnd}`;
+        }
+
+        function getCompletedSet() {
+            const key = getCurrentRuleKey();
+            if (!state.completedMap[key]) {
+                state.completedMap[key] = [];
+            }
+            return new Set(state.completedMap[key]);
+        }
+
+        function saveCompletedSet(setObj) {
+            const key = getCurrentRuleKey();
+            state.completedMap[key] = Array.from(setObj);
+            saveStateToLocalStorage();
+        }
+
+        function saveStateToLocalStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {
+                // 忽略私密瀏覽限制
+            }
+        }
+
+        function loadStateFromLocalStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return;
+                const saved = JSON.parse(raw);
+                const validTotals = [216, 100, 96, 48, 24, 12];
+                if (validTotals.includes(saved.coTotal) && validTotals.includes(saved.userTotal)) {
+                    Object.assign(state, saved);
+                    if (!Array.isArray(state.inner216Order) || state.inner216Order.length !== 6) {
+                        state.inner216Order = [...DEFAULT_INNER_216_TUBES];
+                    }
+                    if (!Array.isArray(state.outer216Order) || state.outer216Order.length !== 12) {
+                        state.outer216Order = [...DEFAULT_OUTER_216_TUBES];
+                    }
+                    enforceTubeRule('co', false);
+                    enforceTubeRule('user', false);
+                }
+            } catch (e) {
+                // 載入失敗則使用預設值
+            }
+        }
+
+        /**
+         * 規則引擎：依總芯數強制執行「每管芯數」自動鎖定/解鎖規則
+         * - >= 96 (216, 100, 96): 固定 12 芯/管 (disabled)
+         * - 48 或 24: 固定 6 芯/管 (disabled)
+         * - 12: 解鎖，可自選 12 或 6 芯/管
+         */
+        function enforceTubeRule(side, resetIf12 = false) {
+            const isCo = side === 'co';
+            const total = isCo ? state.coTotal : state.userTotal;
+            const selectEl = document.getElementById(isCo ? 'coTubeSelect' : 'userTubeSelect');
+            const badgeEl = document.getElementById(isCo ? 'coTubeRuleBadge' : 'userTubeRuleBadge');
+
+            if (total >= 96) {
+                if (isCo) state.coTube = 12; else state.userTube = 12;
+                selectEl.value = '12';
+                selectEl.disabled = true;
+                badgeEl.textContent = '🔒 固定 12 芯/管';
+                badgeEl.className = 'text-[11px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300';
+            } else if (total === 48 || total === 24) {
+                if (isCo) state.coTube = 6; else state.userTube = 6;
+                selectEl.value = '6';
+                selectEl.disabled = true;
+                badgeEl.textContent = '🔒 固定 6 芯/管';
+                badgeEl.className = 'text-[11px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300';
+            } else if (total === 12) {
+                if (resetIf12) {
+                    if (isCo) state.coTube = 6; else state.userTube = 6;
+                }
+                const currentTube = isCo ? state.coTube : state.userTube;
+                selectEl.value = [12, 6].includes(currentTube) ? String(currentTube) : '6';
+                if (isCo) state.coTube = parseInt(selectEl.value); else state.userTube = parseInt(selectEl.value);
+                selectEl.disabled = false;
+                badgeEl.textContent = '🔓 可選 12 或 6 芯';
+                badgeEl.className = 'text-[11px] font-black px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-300';
+            }
+        }
+
+        /**
+         * 核心演算法：計算指定芯號的完整管束、內外圈與管內芯線資訊
+         */
+        function getCoreDetails(coreNum, totalCores, coresPerTube) {
+            const tubeNum = Math.ceil(coreNum / coresPerTube);
+            const fiberInTube = ((coreNum - 1) % coresPerTube) + 1;
+            const fiberColor = TW_STANDARD_COLORS[(fiberInTube - 1) % 12];
+            const fiberShort = `${fiberColor.name}(${fiberInTube})`;
+            const fiberFull = `${fiberColor.name}芯(${fiberInTube})`;
+
+            // 專屬規則：216c 內圈 6 管 (1～6管, 1～72芯) + 外圈 12 管 (7～18管, 73～216芯)
+            if (totalCores === 216) {
+                if (tubeNum >= 1 && tubeNum <= 6) {
+                    // 內圈：第 1～6 管（1～72 芯）
+                    const colorName = state.inner216Order[tubeNum - 1];
+                    const tubeColor = COLOR_MAP[colorName];
+                    return {
+                        coreNum,
+                        is216: true,
+                        layer: 'inner',
+                        tubeNum,
+                        tubeColor,
+                        tubeCompact: `內圈 ${colorName}(${tubeNum})`,
+                        tubeBadgeText: `內圈第${tubeNum}管 · ${colorName}管`,
+                        fiberInTube,
+                        fiberColor,
+                        fiberShort,
+                        fiberFull
+                    };
+                } else {
+                    // 外圈：第 7～18 管（73～216 芯）
+                    const outerIdx = Math.min(11, Math.max(0, tubeNum - 7));
+                    const colorName = state.outer216Order[outerIdx];
+                    const tubeColor = COLOR_MAP[colorName];
+                    return {
+                        coreNum,
+                        is216: true,
+                        layer: 'outer',
+                        tubeNum,
+                        tubeColor,
+                        tubeCompact: `外圈 ${colorName}(${tubeNum})`,
+                        tubeBadgeText: `外圈第${tubeNum}管 · ${colorName}管`,
+                        fiberInTube,
+                        fiberColor,
+                        fiberShort,
+                        fiberFull
+                    };
+                }
+            }
+
+            // 一般芯數（100 / 96 / 48 / 24 / 12）：標準 12 色循環
+            const tubeColorIdx = (tubeNum - 1) % 12;
+            const tubeCycle = Math.floor((tubeNum - 1) / 12) + 1;
+            const tubeColor = TW_STANDARD_COLORS[tubeColorIdx];
+
+            const tubeCompact = tubeCycle > 1
+                ? `${tubeColor.name}-${tubeCycle}(${tubeNum})`
+                : `${tubeColor.name}(${tubeNum})`;
+
+            const tubeBadgeText = tubeCycle > 1
+                ? `第${tubeNum}管 · ${tubeColor.name}管(第${tubeCycle}輪)`
+                : `第${tubeNum}管 · ${tubeColor.name}管`;
+
+            return {
+                coreNum,
+                is216: false,
+                layer: null,
+                tubeNum,
+                tubeColor,
+                tubeCompact,
+                tubeBadgeText,
+                fiberInTube,
+                fiberColor,
+                fiberShort,
+                fiberFull
+            };
+        }
+
+        /**
+         * 產生高對比色碼徽章 HTML
+         */
+        function renderColorPill(colorObj, text, isLarge = false) {
+            const sizeClass = isLarge
+                ? 'px-3 py-1.5 text-xs sm:text-sm font-black rounded-lg gap-1.5 shadow-sm'
+                : 'px-2 py-0.5 text-[11px] sm:text-xs font-black rounded-md gap-1';
+            const dotSize = isLarge ? 'w-3 h-3' : 'w-2.5 h-2.5';
+
+            return `
+                <span class="inline-flex items-center ${sizeClass} border-2 leading-tight"
+                      style="background-color: ${colorObj.hex}; color: ${colorObj.textHex}; border-color: ${colorObj.borderHex};">
+                    <span class="${dotSize} rounded-full shrink-0 border border-black/30" style="background-color: ${colorObj.hex};"></span>
+                    <span>${text}</span>
+                </span>
+            `;
+        }
+
+        /**
+         * 計算兩端有效對接長度
+         */
+        function getEffectiveMappingInfo() {
+            const coSpan = state.coEnd - state.coStart + 1;
+            const userSpan = state.userEnd - state.userStart + 1;
+            const effectiveLen = Math.max(1, Math.min(coSpan, userSpan));
+            return {
+                coSpan,
+                userSpan,
+                effectiveLen,
+                isMismatch: coSpan !== userSpan,
+                effectiveCoEnd: state.coStart + effectiveLen - 1,
+                effectiveUserEnd: state.userStart + effectiveLen - 1
+            };
+        }
+
+        /**
+         * 處理總芯數下拉選單變更
+         */
+        function handleTotalChange(side) {
+            const isCo = side === 'co';
+            const newTotal = parseInt(document.getElementById(isCo ? 'coTotalSelect' : 'userTotalSelect').value);
+
+            if (isCo) {
+                state.coTotal = newTotal;
+                enforceTubeRule('co', true);
+                if (state.coEnd > newTotal) state.coEnd = newTotal;
+                if (state.coStart > state.coEnd) state.coStart = 1;
+            } else {
+                state.userTotal = newTotal;
+                enforceTubeRule('user', true);
+                if (state.userEnd > newTotal) state.userEnd = newTotal;
+                if (state.userStart > state.userEnd) state.userStart = 1;
+            }
+
+            syncFormInputs();
+            updateAllUI();
+            saveStateToLocalStorage();
+        }
+
+        /**
+         * 處理每管芯數下拉選單變更（僅在總芯數為 12 芯時可操作）
+         */
+        function handleTubeChange(side) {
+            const isCo = side === 'co';
+            const val = parseInt(document.getElementById(isCo ? 'coTubeSelect' : 'userTubeSelect').value);
+            if (isCo) state.coTube = val;
+            else state.userTube = val;
+
+            updateAllUI();
+            saveStateToLocalStorage();
+        }
+
+        /**
+         * 處理起始與結束芯號變更（修改起始芯號時自動維持對接芯數長度並防呆限制）
+         */
+        function handleRangeChange(side, field) {
+            const isCo = side === 'co';
+            const maxTotal = isCo ? state.coTotal : state.userTotal;
+            const prevStart = isCo ? state.coStart : state.userStart;
+            const prevEnd = isCo ? state.coEnd : state.userEnd;
+            const prevLen = Math.max(1, prevEnd - prevStart + 1);
+
+            let startVal = parseInt(document.getElementById(isCo ? 'coStartInput' : 'userStartInput').value) || 1;
+            let endVal = parseInt(document.getElementById(isCo ? 'coEndInput' : 'userEndInput').value) || maxTotal;
+
+            if (field === 'start') {
+                if (startVal < 1) startVal = 1;
+                if (startVal > maxTotal) startVal = maxTotal;
+                // 自動維持原本對接芯數長度，若超過總芯數則限制在 maxTotal
+                endVal = Math.min(maxTotal, startVal + prevLen - 1);
+            } else {
+                if (startVal < 1) startVal = 1;
+                if (startVal > maxTotal) startVal = maxTotal;
+                if (endVal < startVal) endVal = startVal;
+                if (endVal > maxTotal) endVal = maxTotal;
+            }
+
+            if (isCo) {
+                state.coStart = startVal;
+                state.coEnd = endVal;
+            } else {
+                state.userStart = startVal;
+                state.userEnd = endVal;
+            }
+
+            syncFormInputs();
+            updateAllUI();
+            saveStateToLocalStorage();
+        }
+
+        /**
+         * 一鍵對齊兩端結束芯號
+         */
+        function autoAlignRanges() {
+            const coSpan = state.coEnd - state.coStart + 1;
+            const userSpan = state.userEnd - state.userStart + 1;
+
+            if (state.userStart + coSpan - 1 <= state.userTotal) {
+                state.userEnd = state.userStart + coSpan - 1;
+            } else if (state.coStart + userSpan - 1 <= state.coTotal) {
+                state.coEnd = state.coStart + userSpan - 1;
+            } else {
+                const maxPossible = Math.min(state.coTotal - state.coStart + 1, state.userTotal - state.userStart + 1);
+                state.coEnd = state.coStart + maxPossible - 1;
+                state.userEnd = state.userStart + maxPossible - 1;
+            }
+
+            syncFormInputs();
+            updateAllUI();
+            saveStateToLocalStorage();
+            showToast('已自動對齊局端與用戶端接續芯數！');
+        }
+
+        /**
+         * 同步設定表單值與 max 限制
+         */
+        function syncFormInputs() {
+            document.getElementById('coTotalSelect').value = String(state.coTotal);
+            document.getElementById('coStartInput').max = state.coTotal;
+            document.getElementById('coEndInput').max = state.coTotal;
+            document.getElementById('coStartInput').value = state.coStart;
+            document.getElementById('coEndInput').value = state.coEnd;
+
+            document.getElementById('userTotalSelect').value = String(state.userTotal);
+            document.getElementById('userStartInput').max = state.userTotal;
+            document.getElementById('userEndInput').max = state.userTotal;
+            document.getElementById('userStartInput').value = state.userStart;
+            document.getElementById('userEndInput').value = state.userEnd;
+
+            enforceTubeRule('co', false);
+            enforceTubeRule('user', false);
+        }
+
+        /**
+         * 216c 內外圈管束色序點擊交換微調
+         */
+        function handleSwap216Tube(layer, idx) {
+            if (!selectedSwap216) {
+                selectedSwap216 = { layer, idx };
+                render216CustomEditor();
+                showToast('請再點選同一圈的另一支管束以互換順序');
+                return;
+            }
+
+            if (selectedSwap216.layer !== layer) {
+                selectedSwap216 = { layer, idx };
+                render216CustomEditor();
+                showToast('已切換選擇，請點選同圈的另一支管束互換');
+                return;
+            }
+
+            if (selectedSwap216.idx === idx) {
+                selectedSwap216 = null;
+                render216CustomEditor();
+                return;
+            }
+
+            const arr = layer === 'inner' ? state.inner216Order : state.outer216Order;
+            const temp = arr[selectedSwap216.idx];
+            arr[selectedSwap216.idx] = arr[idx];
+            arr[idx] = temp;
+
+            selectedSwap216 = null;
+            updateAllUI();
+            saveStateToLocalStorage();
+            showToast('已完成 216c 管束順序互換！');
+        }
+
+        function reset216Orders() {
+            state.inner216Order = [...DEFAULT_INNER_216_TUBES];
+            state.outer216Order = [...DEFAULT_OUTER_216_TUBES];
+            selectedSwap216 = null;
+            updateAllUI();
+            saveStateToLocalStorage();
+            showToast('已還原 216c 標準內圈 6 管 / 外圈 12 管順序');
+        }
+
+        function render216CustomEditor() {
+            const box = document.getElementById('config216CustomBox');
+            const has216 = state.coTotal === 216 || state.userTotal === 216;
+            if (!has216) {
+                box.classList.add('hidden');
+                return;
+            }
+            box.classList.remove('hidden');
+
+            document.getElementById('editInner216List').innerHTML = state.inner216Order.map((name, idx) => {
+                const tNum = idx + 1;
+                const cObj = COLOR_MAP[name];
+                const isSelected = selectedSwap216 && selectedSwap216.layer === 'inner' && selectedSwap216.idx === idx;
+                return `
+                    <button onclick="handleSwap216Tube('inner', ${idx})" class="tap-active transition rounded-md ${isSelected ? 'ring-3 ring-amber-500 scale-105' : ''}">
+                        ${renderColorPill(cObj, `${tNum}.${name}`, false)}
+                    </button>
+                `;
+            }).join('');
+
+            document.getElementById('editOuter216List').innerHTML = state.outer216Order.map((name, idx) => {
+                const tNum = idx + 7;
+                const cObj = COLOR_MAP[name];
+                const isSelected = selectedSwap216 && selectedSwap216.layer === 'outer' && selectedSwap216.idx === idx;
+                return `
+                    <button onclick="handleSwap216Tube('outer', ${idx})" class="tap-active transition rounded-md ${isSelected ? 'ring-3 ring-amber-500 scale-105' : ''}">
+                        ${renderColorPill(cObj, `${tNum}.${name}`, false)}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        /**
+         * 渲染 5 組快速常用組合按鈕
+         */
+        function renderPresets() {
+            const container = document.getElementById('presetContainer');
+            const isDark = state.theme === 'dark';
+
+            container.innerHTML = PRESETS.map((p, idx) => {
+                const isActive = state.coTotal === p.coTotal && state.coStart === p.coStart && state.coEnd === p.coEnd &&
+                                 state.userTotal === p.userTotal && state.userStart === p.userStart && state.userEnd === p.userEnd;
+
+                let btnClass = '';
+                if (isActive) {
+                    btnClass = 'bg-amber-500 text-slate-950 border-amber-600 font-black shadow-md';
+                } else if (isDark) {
+                    btnClass = 'bg-slate-900 text-slate-200 border-slate-700 hover:bg-slate-800 font-bold';
+                } else {
+                    btnClass = 'bg-white text-slate-800 border-slate-300 hover:bg-slate-200 font-bold shadow-sm';
+                }
+
+                return `
+                    <button onclick="applyPreset(${idx})" class="tap-active shrink-0 px-3 py-2 rounded-xl border-2 text-xs font-mono tabular-nums transition whitespace-nowrap ${btnClass}">
+                        ${p.label}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        /**
+         * 套用常用預設組合（維持目前查詢方向並自動帶入該端有效初始芯號）
+         */
+        function applyPreset(idx) {
+            const p = PRESETS[idx];
+            state.coTotal = p.coTotal;
+            state.coStart = p.coStart;
+            state.coEnd = p.coEnd;
+            state.coTube = p.coTube;
+
+            state.userTotal = p.userTotal;
+            state.userStart = p.userStart;
+            state.userEnd = p.userEnd;
+            state.userTube = p.userTube;
+
+            state.currentInput = state.direction === 'coToUser' ? p.defaultCoInput : p.defaultUserInput;
+            document.getElementById('coreInput').value = state.currentInput;
+            document.getElementById('coTubeFilterSelect').value = 'all';
+
+            syncFormInputs();
+            updateAllUI();
+            saveStateToLocalStorage();
+            showToast(`已套用：${p.label}`);
+        }
+
+        /**
+         * 雙向反查切換（用戶端 ➔ 局端 / 局端 ➔ 用戶端）
+         */
+        function toggleDirection() {
+            const info = getEffectiveMappingInfo();
+            const offset = state.coStart - state.userStart;
+
+            if (state.direction === 'userToCo') {
+                state.direction = 'coToUser';
+                if (state.currentInput >= state.userStart && state.currentInput <= info.effectiveUserEnd) {
+                    state.currentInput = state.currentInput + offset;
+                } else {
+                    state.currentInput = state.coStart;
+                }
+            } else {
+                state.direction = 'userToCo';
+                if (state.currentInput >= state.coStart && state.currentInput <= info.effectiveCoEnd) {
+                    state.currentInput = state.currentInput - offset;
+                } else {
+                    state.currentInput = state.userStart;
+                }
+            }
+
+            document.getElementById('coreInput').value = state.currentInput;
+            updateAllUI();
+            saveStateToLocalStorage();
+        }
+
+        /**
+         * 單手步進按鈕 (-1管 / -1芯 / +1芯 / +1管)
+         */
+        function stepCore(dir, isTubeJump) {
+            const inputEl = document.getElementById('coreInput');
+            let val = parseInt(inputEl.value);
+            const info = getEffectiveMappingInfo();
+            const isUserToCo = state.direction === 'userToCo';
+
+            const min = isUserToCo ? state.userStart : state.coStart;
+            const max = isUserToCo ? info.effectiveUserEnd : info.effectiveCoEnd;
+            const tubeStep = isUserToCo ? state.userTube : state.coTube;
+            const delta = dir * (isTubeJump ? tubeStep : 1);
+
+            if (isNaN(val)) {
+                val = min;
+            } else {
+                val += delta;
+                if (val < min) val = min;
+                if (val > max) val = max;
+            }
+
+            state.currentInput = val;
+            inputEl.value = val;
+            calculateAndRenderResult();
+            renderMappingTable();
+            saveStateToLocalStorage();
+        }
+
+        /**
+         * 輸入框即時計算
+         */
+        function handleCoreInput() {
+            const val = parseInt(document.getElementById('coreInput').value);
+            state.currentInput = isNaN(val) ? null : val;
+            calculateAndRenderResult();
+            renderMappingTable();
+            saveStateToLocalStorage();
+        }
+
+        /**
+         * 核心計算並渲染結果卡片與 216c 斷面圖高亮
+         */
+        function calculateAndRenderResult() {
+            const info = getEffectiveMappingInfo();
+            const isUserToCo = state.direction === 'userToCo';
+            const offset = state.coStart - state.userStart;
+
+            const srcMin = isUserToCo ? state.userStart : state.coStart;
+            const srcMax = isUserToCo ? info.effectiveUserEnd : info.effectiveCoEnd;
+            const srcTotal = isUserToCo ? state.userTotal : state.coTotal;
+            const srcTubeSize = isUserToCo ? state.userTube : state.coTube;
+            const srcRoleName = isUserToCo ? '用戶端 (分支纜)' : '局端 (主幹纜)';
+
+            const dstTotal = isUserToCo ? state.coTotal : state.userTotal;
+            const dstTubeSize = isUserToCo ? state.coTube : state.userTube;
+            const dstRoleName = isUserToCo ? '局端 (主幹纜)' : '用戶端 (分支纜)';
+
+            // 更新 -1管 / +1管 按鈕的芯數提示
+            document.getElementById('stepMinusTubeHint').textContent = `(-${srcTubeSize}芯)`;
+            document.getElementById('stepPlusTubeHint').textContent = `(+${srcTubeSize}芯)`;
+
+            // 更新輸入提示標籤
+            const inputLabelEl = document.getElementById('inputPromptLabel');
+            inputLabelEl.textContent = isUserToCo
+                ? `輸入 用戶端 (${state.userTotal}c) 芯線編號：`
+                : `輸入 局端 (${state.coTotal}c) 芯線編號：`;
+            inputLabelEl.className = isUserToCo
+                ? 'text-xs sm:text-sm font-black text-sky-700'
+                : 'text-xs sm:text-sm font-black text-amber-700';
+            document.getElementById('validRangeHint').textContent = `有效範圍: ${srcMin} ~ ${srcMax}`;
+
+            const resultCard = document.getElementById('resultCard');
+            const validDiv = document.getElementById('validResultContent');
+            const errorDiv = document.getElementById('errorResultContent');
+            const inputVal = state.currentInput;
+
+            // 檢查是否超出有效對接範圍
+            if (inputVal === null || inputVal < srcMin || inputVal > srcMax) {
+                resultCard.classList.remove('border-emerald-500');
+                resultCard.classList.add('border-red-500');
+                validDiv.classList.add('hidden');
+                errorDiv.classList.remove('hidden');
+
+                document.getElementById('errorTitle').textContent = `超出目前有效對接範圍 (${srcMin} ~ ${srcMax})`;
+                document.getElementById('errorDesc').textContent = isUserToCo
+                    ? `請輸入用戶端有效區間第 ${srcMin} 至 ${srcMax} 芯`
+                    : `請輸入局端有效區間第 ${srcMin} 至 ${srcMax} 芯`;
+
+                render216LayerSection(null);
+                return;
+            }
+
+            // 計算目標端對應芯號
+            resultCard.classList.remove('border-red-500');
+            resultCard.classList.add('border-emerald-500');
+            validDiv.classList.remove('hidden');
+            errorDiv.classList.add('hidden');
+
+            const targetVal = isUserToCo ? (inputVal + offset) : (inputVal - offset);
+            const srcDetails = getCoreDetails(inputVal, srcTotal, srcTubeSize);
+            const dstDetails = getCoreDetails(targetVal, dstTotal, dstTubeSize);
+
+            // 更新目標端方向徽章
+            document.getElementById('targetDirectionBadge').textContent = isUserToCo
+                ? `對應 局端（主幹纜）接續位置`
+                : `對應 用戶端（分支纜）接續位置`;
+
+            // 最上方大字顯示精簡代號：
+            // 若目標為一般纜(如 96c)，顯示 `96c(50) 紫(2)`；若目標為 216c，顯示 `216c(75) 外圈 藍(7)-綠(3)`
+            const compactStr = dstDetails.is216
+                ? `${dstTotal}c(${targetVal}) ${dstDetails.tubeCompact}-${dstDetails.fiberShort}`
+                : `${dstTotal}c(${targetVal}) ${dstDetails.tubeCompact}`;
+            document.getElementById('targetCompactCode').textContent = compactStr;
+
+            // 來源端卡片更新
+            const srcSideTitleEl = document.getElementById('srcSideTitle');
+            srcSideTitleEl.textContent = `來源：${srcRoleName}`;
+            srcSideTitleEl.className = isUserToCo ? 'text-xs font-black text-sky-400' : 'text-xs font-black text-amber-400';
+            document.getElementById('srcCoreTag').textContent = `${srcTotal}c(${inputVal})`;
+            document.getElementById('srcBadgesContainer').innerHTML = `
+                ${renderColorPill(srcDetails.tubeColor, srcDetails.tubeBadgeText, true)}
+                ${renderColorPill(srcDetails.fiberColor, srcDetails.fiberFull, true)}
+            `;
+
+            // 目標端卡片更新
+            const dstSideTitleEl = document.getElementById('dstSideTitle');
+            const dstCoreTagEl = document.getElementById('dstCoreTag');
+            const dstCardEl = dstSideTitleEl.closest('.rounded-xl');
+            dstSideTitleEl.textContent = `目標：${dstRoleName}`;
+            dstSideTitleEl.className = isUserToCo ? 'text-xs font-black text-amber-400' : 'text-xs font-black text-sky-400';
+            dstCoreTagEl.textContent = `${dstTotal}c(${targetVal})`;
+            dstCoreTagEl.className = isUserToCo
+                ? 'font-mono tabular-nums text-sm font-black text-amber-300'
+                : 'font-mono tabular-nums text-sm font-black text-sky-300';
+            if (dstCardEl) {
+                dstCardEl.className = isUserToCo
+                    ? 'bg-slate-950/90 border-2 border-amber-400/80 rounded-xl p-3 space-y-2'
+                    : 'bg-slate-950/90 border-2 border-sky-400/80 rounded-xl p-3 space-y-2';
+            }
+            document.getElementById('dstBadgesContainer').innerHTML = `
+                ${renderColorPill(dstDetails.tubeColor, dstDetails.tubeBadgeText, true)}
+                ${renderColorPill(dstDetails.fiberColor, dstDetails.fiberFull, true)}
+            `;
+
+            // 若任一端為 216c，同步更新 216c 斷面管束圖高亮
+            let active216Core = null;
+            if (state.coTotal === 216) {
+                active216Core = isUserToCo ? targetVal : inputVal;
+            } else if (state.userTotal === 216) {
+                active216Core = isUserToCo ? inputVal : targetVal;
+            }
+            render216LayerSection(active216Core);
+        }
+
+        /**
+         * 點擊 216c 斷面圓環圖上的任意管束，跳轉查詢該管第 1 芯
+         */
+        function jumpTo216TubeFirstCore(tubeNum) {
+            const firstCore216 = (tubeNum - 1) * 12 + 1;
+            const info = getEffectiveMappingInfo();
+            const offset = state.coStart - state.userStart;
+
+            if (state.coTotal === 216) {
+                if (firstCore216 < state.coStart || firstCore216 > info.effectiveCoEnd) {
+                    showToast(`第 ${tubeNum} 管 (芯號 ${firstCore216}~${firstCore216 + 11}) 不在目前局端接續區間 (${state.coStart}-${info.effectiveCoEnd}) 內`);
+                    return;
+                }
+                state.currentInput = state.direction === 'userToCo' ? (firstCore216 - offset) : firstCore216;
+            } else if (state.userTotal === 216) {
+                if (firstCore216 < state.userStart || firstCore216 > info.effectiveUserEnd) {
+                    showToast(`第 ${tubeNum} 管 (芯號 ${firstCore216}~${firstCore216 + 11}) 不在目前用戶端接續區間 (${state.userStart}-${info.effectiveUserEnd}) 內`);
+                    return;
+                }
+                state.currentInput = state.direction === 'userToCo' ? firstCore216 : (firstCore216 + offset);
+            }
+
+            document.getElementById('coreInput').value = state.currentInput;
+            calculateAndRenderResult();
+            renderMappingTable();
+            saveStateToLocalStorage();
+            showToast(`已跳轉至 216c 第 ${tubeNum} 管第 1 芯 (216c(${firstCore216}))`);
+        }
+
+        /**
+         * 渲染 216c 內圈 6 管 + 外圈 12 管架構與即時 SVG 斷面圓環圖
+         */
+        function render216LayerSection(active216Core = null) {
+            const sec = document.getElementById('layer216Section');
+            const has216 = state.coTotal === 216 || state.userTotal === 216;
+
+            if (!has216) {
+                sec.classList.add('hidden');
+                return;
+            }
+            sec.classList.remove('hidden');
+
+            const info = getEffectiveMappingInfo();
+            const sideLabel = state.coTotal === 216 && state.userTotal === 216
+                ? '監控中：局端 & 用戶端 216c'
+                : (state.coTotal === 216 ? '監控中：局端 216c' : '監控中：用戶端 216c');
+            document.getElementById('active216SideBadge').textContent = sideLabel;
+
+            // 計算目前接續區間涵蓋的 216c 管束範圍
+            const spanStart216 = state.coTotal === 216 ? state.coStart : state.userStart;
+            const spanEnd216 = state.coTotal === 216 ? info.effectiveCoEnd : info.effectiveUserEnd;
+            const minSpanTube = Math.ceil(spanStart216 / 12);
+            const maxSpanTube = Math.ceil(spanEnd216 / 12);
+            document.getElementById('active216SpanLabel').textContent =
+                `目前接續涵蓋：第 ${minSpanTube} 管 ～ 第 ${maxSpanTube} 管 (${spanStart216}-${spanEnd216}芯)`;
+
+            const activeTubeNum = (active216Core !== null && active216Core >= 1 && active216Core <= 216)
+                ? Math.ceil(active216Core / 12)
+                : null;
+
+            // 內圈 6 管列表 (1~6)
+            document.getElementById('inner216List').innerHTML = state.inner216Order.map((name, idx) => {
+                const tNum = idx + 1;
+                const cObj = COLOR_MAP[name];
+                const isActive = activeTubeNum === tNum;
+                const inSpan = tNum >= minSpanTube && tNum <= maxSpanTube;
+                return `
+                    <button onclick="jumpTo216TubeFirstCore(${tNum})" class="tap-active inline-block transition rounded-md ${isActive ? 'ring-3 ring-amber-500 scale-105' : (inSpan ? '' : 'opacity-45')}">
+                        ${renderColorPill(cObj, `${tNum}.${name}`, false)}
+                    </button>
+                `;
+            }).join('');
+
+            // 外圈 12 管列表 (7~18)
+            document.getElementById('outer216List').innerHTML = state.outer216Order.map((name, idx) => {
+                const tNum = idx + 7;
+                const cObj = COLOR_MAP[name];
+                const isActive = activeTubeNum === tNum;
+                const inSpan = tNum >= minSpanTube && tNum <= maxSpanTube;
+                return `
+                    <button onclick="jumpTo216TubeFirstCore(${tNum})" class="tap-active inline-block transition rounded-md ${isActive ? 'ring-3 ring-amber-500 scale-105' : (inSpan ? '' : 'opacity-45')}">
+                        ${renderColorPill(cObj, `${tNum}.${name}`, false)}
+                    </button>
+                `;
+            }).join('');
+
+            draw216CrossSectionSvg(activeTubeNum, minSpanTube, maxSpanTube);
+        }
+
+        /**
+         * 動態繪製 216c 光纜斷面管束 SVG 圓環圖（內圈 6 管 1~6 + 外圈 12 管 7~18）
+         */
+        function draw216CrossSectionSvg(activeTubeNum, minSpanTube, maxSpanTube) {
+            const svg = document.getElementById('cableCrossSectionSvg');
+            const cx = 130, cy = 130;
+
+            let svgHtml = `
+                <!-- 黑色 PE 外被覆 -->
+                <circle cx="${cx}" cy="${cy}" r="122" fill="#090d16" stroke="#475569" stroke-width="4" />
+                <!-- 內外圈分隔虛線 -->
+                <circle cx="${cx}" cy="${cy}" r="69" fill="none" stroke="#334155" stroke-width="1.5" stroke-dasharray="4 3" />
+                <!-- 中心抗張體 (CSM) -->
+                <circle cx="${cx}" cy="${cy}" r="20" fill="#1e293b" stroke="#94a3b8" stroke-width="2" />
+                <text x="${cx}" y="${cy + 3.5}" text-anchor="middle" fill="#e2e8f0" font-size="9" font-weight="900">中心CSM</text>
+            `;
+
+            // 1. 繪製內圈 6 管（第 1～6 管，半徑 44）
+            const rInner = 44;
+            const innerTubeR = 14;
+            state.inner216Order.forEach((name, idx) => {
+                const tNum = idx + 1;
+                const angle = (-90 + (360 / 6) * idx) * (Math.PI / 180);
+                const tx = cx + rInner * Math.cos(angle);
+                const ty = cy + rInner * Math.sin(angle);
+                const cObj = COLOR_MAP[name];
+                const isActive = activeTubeNum === tNum;
+                const inSpan = tNum >= minSpanTube && tNum <= maxSpanTube;
+
+                svgHtml += `<g onclick="jumpTo216TubeFirstCore(${tNum})" class="svg-tube-btn" opacity="${inSpan || isActive ? 1 : 0.42}">`;
+                if (isActive) {
+                    svgHtml += `<circle cx="${tx}" cy="${ty}" r="${innerTubeR + 4.5}" fill="none" stroke="#f59e0b" stroke-width="3" class="active-tube-glow" />`;
+                }
+                svgHtml += `
+                    <circle cx="${tx}" cy="${ty}" r="${innerTubeR}" fill="${cObj.hex}" stroke="${isActive ? '#f59e0b' : cObj.borderHex}" stroke-width="${isActive ? 2.5 : 1.5}" />
+                    <text x="${tx}" y="${ty + 3.5}" text-anchor="middle" fill="${cObj.textHex}" font-size="10" font-weight="900" font-family="JetBrains Mono, sans-serif">${tNum}</text>
+                </g>`;
+            });
+
+            // 2. 繪製外圈 12 管（第 7～18 管，半徑 96）
+            const rOuter = 96;
+            const outerTubeR = 13.5;
+            state.outer216Order.forEach((name, idx) => {
+                const tNum = idx + 7;
+                const angle = (-90 + (360 / 12) * idx) * (Math.PI / 180);
+                const tx = cx + rOuter * Math.cos(angle);
+                const ty = cy + rOuter * Math.sin(angle);
+                const cObj = COLOR_MAP[name];
+                const isActive = activeTubeNum === tNum;
+                const inSpan = tNum >= minSpanTube && tNum <= maxSpanTube;
+
+                svgHtml += `<g onclick="jumpTo216TubeFirstCore(${tNum})" class="svg-tube-btn" opacity="${inSpan || isActive ? 1 : 0.42}">`;
+                if (isActive) {
+                    svgHtml += `<circle cx="${tx}" cy="${ty}" r="${outerTubeR + 4.5}" fill="none" stroke="#f59e0b" stroke-width="3" class="active-tube-glow" />`;
+                }
+                svgHtml += `
+                    <circle cx="${tx}" cy="${ty}" r="${outerTubeR}" fill="${cObj.hex}" stroke="${isActive ? '#f59e0b' : cObj.borderHex}" stroke-width="${isActive ? 2.5 : 1.5}" />
+                    <text x="${tx}" y="${ty + 3.5}" text-anchor="middle" fill="${cObj.textHex}" font-size="9.5" font-weight="900" font-family="JetBrains Mono, sans-serif">${tNum}</text>
+                </g>`;
+            });
+
+            svg.innerHTML = svgHtml;
+        }
+
+        /**
+         * 更新依「局端管束」篩選下拉選單
+         */
+        function populateCoTubeFilter() {
+            const select = document.getElementById('coTubeFilterSelect');
+            const prevVal = select.value;
+            const info = getEffectiveMappingInfo();
+            const tubeMap = new Map();
+
+            for (let i = 0; i < info.effectiveLen; i++) {
+                const coCore = state.coStart + i;
+                const coDetails = getCoreDetails(coCore, state.coTotal, state.coTube);
+                const key = String(coDetails.tubeNum);
+                if (!tubeMap.has(key)) {
+                    tubeMap.set(key, `局端 ${state.coTotal}c ${coDetails.tubeCompact}`);
+                }
+            }
+
+            let opts = `<option value="all">顯示全部芯線 (${info.effectiveLen}芯)</option>`;
+            tubeMap.forEach((label, key) => {
+                opts += `<option value="${key}">只看：${label}</option>`;
+            });
+            select.innerHTML = opts;
+
+            if (tubeMap.has(prevVal)) {
+                select.value = prevVal;
+            } else {
+                select.value = 'all';
+            }
+        }
+
+        /**
+         * 渲染熔接進度檢核表與完整對照
+         */
+        function renderMappingTable() {
+            const listContainer = document.getElementById('mappingList');
+            const filterVal = document.getElementById('coTubeFilterSelect').value;
+            const completedSet = getCompletedSet();
+            const info = getEffectiveMappingInfo();
+            const isDark = state.theme === 'dark';
+
+            let html = '';
+            let doneCount = 0;
+
+            for (let i = 0; i < info.effectiveLen; i++) {
+                const userCore = state.userStart + i;
+                const coCore = state.coStart + i;
+
+                const userDetails = getCoreDetails(userCore, state.userTotal, state.userTube);
+                const coDetails = getCoreDetails(coCore, state.coTotal, state.coTube);
+
+                const isDone = completedSet.has(i);
+                if (isDone) doneCount++;
+
+                if (filterVal !== 'all' && String(coDetails.tubeNum) !== filterVal) {
+                    continue;
+                }
+
+                const isCurrent = state.direction === 'userToCo'
+                    ? state.currentInput === userCore
+                    : state.currentInput === coCore;
+
+                let rowBg = '';
+                if (isCurrent) {
+                    rowBg = isDark
+                        ? 'bg-amber-500/20 border-amber-400 ring-1 ring-amber-400'
+                        : 'bg-amber-100 border-amber-500 ring-2 ring-amber-400';
+                } else if (isDone) {
+                    rowBg = isDark
+                        ? 'bg-slate-950/60 border-slate-800 opacity-50'
+                        : 'bg-slate-200/80 border-slate-300 opacity-60';
+                } else {
+                    rowBg = isDark
+                        ? 'bg-slate-850 border-slate-800 hover:border-slate-700'
+                        : 'bg-slate-50 border-slate-300 hover:bg-slate-100';
+                }
+
+                const userTextClass = isDark ? 'text-sky-400' : 'text-sky-700';
+                const coTextClass = isDark ? 'text-amber-400' : 'text-amber-700';
+                const isUserToCo = state.direction === 'userToCo';
+
+                const leftSideHtml = isUserToCo
+                    ? `<span class="font-mono tabular-nums font-black ${userTextClass} text-xs sm:text-sm min-w-[3.7rem]">${state.userTotal}c(${userCore})</span>
+                       ${renderColorPill(userDetails.tubeColor, userDetails.tubeCompact, false)}
+                       ${renderColorPill(userDetails.fiberColor, userDetails.fiberShort, false)}`
+                    : `<span class="font-mono tabular-nums font-black ${coTextClass} text-xs sm:text-sm min-w-[4.1rem]">${state.coTotal}c(${coCore})</span>
+                       ${renderColorPill(coDetails.tubeColor, coDetails.tubeCompact, false)}
+                       ${renderColorPill(coDetails.fiberColor, coDetails.fiberShort, false)}`;
+
+                const rightSideHtml = isUserToCo
+                    ? `<span class="font-mono tabular-nums font-black ${coTextClass} text-xs sm:text-sm min-w-[4.1rem] text-right">${state.coTotal}c(${coCore})</span>
+                       ${renderColorPill(coDetails.tubeColor, coDetails.tubeCompact, false)}
+                       ${renderColorPill(coDetails.fiberColor, coDetails.fiberShort, false)}`
+                    : `<span class="font-mono tabular-nums font-black ${userTextClass} text-xs sm:text-sm min-w-[3.7rem] text-right">${state.userTotal}c(${userCore})</span>
+                       ${renderColorPill(userDetails.tubeColor, userDetails.tubeCompact, false)}
+                       ${renderColorPill(userDetails.fiberColor, userDetails.fiberShort, false)}`;
+
+                html += `
+                    <div class="rounded-xl border-2 px-2 py-2 transition flex items-center justify-between gap-1.5 ${rowBg}">
+                        <!-- 左側：來源端芯號與管色/芯色 -->
+                        <div onclick="jumpToRow(${userCore}, ${coCore})" class="cursor-pointer flex flex-wrap items-center gap-1 text-xs flex-1 min-w-0">
+                            ${leftSideHtml}
+                        </div>
+
+                        <!-- 中間方向箭頭 -->
+                        <span class="text-slate-400 font-black text-xs shrink-0">➔</span>
+
+                        <!-- 右側：目標端芯號與管色/芯色 + 完工核取方塊 -->
+                        <div class="flex items-center gap-2 min-w-0 flex-1 justify-end">
+                            <div onclick="jumpToRow(${userCore}, ${coCore})" class="cursor-pointer flex flex-wrap items-center justify-end gap-1 text-xs flex-1 min-w-0">
+                                ${rightSideHtml}
+                            </div>
+
+                            <button onclick="toggleRowComplete(${i}, event)" aria-label="標記已熔接"
+                                class="tap-active w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition ${isDone ? 'bg-emerald-500 border-emerald-500 text-slate-950' : (isDark ? 'border-slate-600 bg-slate-900' : 'border-slate-400 bg-white')}">
+                                ${isDone ? '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            listContainer.innerHTML = html;
+            updateProgressStats(doneCount, info.effectiveLen);
+        }
+
+        function jumpToRow(userCore, coCore) {
+            state.currentInput = state.direction === 'userToCo' ? userCore : coCore;
+            document.getElementById('coreInput').value = state.currentInput;
+            calculateAndRenderResult();
+            renderMappingTable();
+            saveStateToLocalStorage();
+        }
+
+        function toggleRowComplete(idx, event) {
+            if (event) event.stopPropagation();
+            const completedSet = getCompletedSet();
+            if (completedSet.has(idx)) {
+                completedSet.delete(idx);
+            } else {
+                completedSet.add(idx);
+            }
+            saveCompletedSet(completedSet);
+            renderMappingTable();
+        }
+
+        function clearCompleted() {
+            const completedSet = getCompletedSet();
+            if (completedSet.size === 0) {
+                showToast('目前沒有已勾選的施工紀錄');
+                return;
+            }
+            saveCompletedSet(new Set());
+            renderMappingTable();
+            showToast('已清除目前組合的完工勾選紀錄');
+        }
+
+        function updateProgressStats(doneCount, totalRows) {
+            const pct = totalRows > 0 ? Math.round((doneCount / totalRows) * 100) : 0;
+            const badge = document.getElementById('progressBadge');
+            badge.textContent = `${doneCount}/${totalRows}`;
+            document.getElementById('progressText').textContent = `施工進度：${doneCount} / ${totalRows} 芯 (${pct}%)`;
+            document.getElementById('progressBarFill').style.width = `${pct}%`;
+
+            if (doneCount === totalRows && totalRows > 0) {
+                badge.className = 'bg-amber-400 border border-amber-500 px-2.5 py-1.5 rounded-xl text-xs font-mono tabular-nums font-black text-slate-950 shadow-sm';
+            } else {
+                badge.className = 'bg-emerald-600 border border-emerald-700 px-2.5 py-1.5 rounded-xl text-xs font-mono tabular-nums font-black text-white shadow-sm';
+            }
+        }
+
+        /**
+         * 渲染台灣電信標準 12 色碼表參考卡片
+         */
+        function renderColorCodeGrid() {
+            const grid = document.getElementById('colorGrid');
+            grid.innerHTML = TW_STANDARD_COLORS.map(c => `
+                <div class="flex items-center justify-between px-3 py-2 rounded-xl border-2 text-xs font-black shadow-sm"
+                     style="background-color: ${c.hex}; color: ${c.textHex}; border-color: ${c.borderHex};">
+                    <span class="font-mono tabular-nums">${c.id}.</span>
+                    <span>${c.name}</span>
+                </div>
+            `).join('');
+        }
+
+        /**
+         * 一鍵複製 LINE 施工對照表
+         */
+        function copyTableToClipboard() {
+            const info = getEffectiveMappingInfo();
+            const completedSet = getCompletedSet();
+            let doneCount = 0;
+            for (let i = 0; i < info.effectiveLen; i++) {
+                if (completedSet.has(i)) doneCount++;
+            }
+
+            let lines = [
+                `【光纖熔接芯線對照表】`,
+                `局端(主幹纜)：${state.coTotal}c(${state.coStart}-${info.effectiveCoEnd}) [每管${state.coTube}芯]`,
+                `用戶端(分支纜)：${state.userTotal}c(${state.userStart}-${info.effectiveUserEnd}) [每管${state.userTube}芯]`,
+                `施工進度：已完成 ${doneCount} / ${info.effectiveLen} 芯`,
+                `----------------------------------------`
+            ];
+
+            for (let i = 0; i < info.effectiveLen; i++) {
+                const userCore = state.userStart + i;
+                const coCore = state.coStart + i;
+                const userDetails = getCoreDetails(userCore, state.userTotal, state.userTube);
+                const coDetails = getCoreDetails(coCore, state.coTotal, state.coTube);
+                const mark = completedSet.has(i) ? '✅' : '⬜';
+
+                lines.push(
+                    `${mark} 用戶 ${state.userTotal}c(${userCore}) [${userDetails.tubeCompact}·${userDetails.fiberShort}] ➔ 局端 ${state.coTotal}c(${coCore}) [${coDetails.tubeCompact}·${coDetails.fiberShort}]`
+                );
+            }
+
+            const textToCopy = lines.join('\n');
+            const textArea = document.createElement('textarea');
+            textArea.value = textToCopy;
+            textArea.style.position = 'fixed';
+            textArea.style.left = '-9999px';
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+
+            try {
+                document.execCommand('copy');
+                showToast('已複製 LINE 施工對照表至剪貼簿！');
+            } catch (err) {
+                showToast('複製失敗，請手動選取複製');
+            }
+            document.body.removeChild(textArea);
+        }
+
+        /**
+         * 切換 ☀️ 戶外強光模式 / 🌙 機房暗色模式
+         */
+        function toggleThemeMode() {
+            state.theme = state.theme === 'light' ? 'dark' : 'light';
+            applyThemeStyles();
+            saveStateToLocalStorage();
+            showToast(state.theme === 'light' ? '已切換至「☀️ 戶外強光模式」' : '已切換至「🌙 機房暗色模式」');
+        }
+
+        function applyThemeStyles() {
+            const isDark = state.theme === 'dark';
+            const body = document.getElementById('appBody');
+            const header = document.getElementById('topHeader');
+            const themeIcon = document.getElementById('themeIcon');
+            const themeText = document.getElementById('themeText');
+            const themeBtn = document.getElementById('themeToggleBtn');
+            const themeMeta = document.getElementById('themeColorMeta');
+
+            if (isDark) {
+                body.className = 'bg-slate-950 text-slate-100 font-sans antialiased selection:bg-amber-400 selection:text-slate-950 pb-20 transition-colors duration-200';
+                header.className = 'sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b-2 border-slate-800 px-3 py-2.5 shadow-lg transition-colors';
+                themeIcon.textContent = '☀️';
+                themeText.textContent = '戶外強光';
+                themeBtn.className = 'tap-active flex items-center gap-1 px-2 py-1.5 rounded-xl border-2 text-xs font-black bg-amber-400 border-amber-500 text-slate-950 hover:bg-amber-300 transition shadow-sm';
+                if (themeMeta) themeMeta.setAttribute('content', '#090d16');
+            } else {
+                body.className = 'bg-slate-100 text-slate-900 font-sans antialiased selection:bg-amber-400 selection:text-slate-950 pb-20 transition-colors duration-200';
+                header.className = 'sticky top-0 z-30 bg-white/95 backdrop-blur border-b-2 border-slate-300 px-3 py-2.5 shadow-sm transition-colors';
+                themeIcon.textContent = '🌙';
+                themeText.textContent = '機房暗色';
+                themeBtn.className = 'tap-active flex items-center gap-1 px-2 py-1.5 rounded-xl border-2 text-xs font-black bg-slate-900 border-slate-900 text-amber-300 hover:bg-slate-800 transition shadow-sm';
+                if (themeMeta) themeMeta.setAttribute('content', '#f8fafc');
+            }
+
+            document.querySelectorAll('.theme-card').forEach(el => {
+                if (isDark) {
+                    el.classList.remove('bg-white', 'border-slate-300');
+                    el.classList.add('bg-slate-900', 'border-slate-700');
+                } else {
+                    el.classList.remove('bg-slate-900', 'border-slate-700');
+                    el.classList.add('bg-white', 'border-slate-300');
+                }
+            });
+
+            document.querySelectorAll('.theme-subcard').forEach(el => {
+                if (isDark) {
+                    el.classList.remove('bg-slate-50', 'bg-slate-100', 'border-slate-300');
+                    el.classList.add('bg-slate-950/85', 'border-slate-800');
+                } else {
+                    el.classList.remove('bg-slate-950/85', 'border-slate-800');
+                    el.classList.add('bg-slate-50', 'border-slate-300');
+                }
+            });
+
+            document.querySelectorAll('.theme-input').forEach(el => {
+                if (isDark) {
+                    el.classList.remove('bg-white', 'bg-slate-100', 'bg-slate-200', 'text-slate-900', 'text-slate-700', 'border-slate-300');
+                    el.classList.add('bg-slate-800', 'text-white', 'border-slate-600');
+                } else {
+                    el.classList.remove('bg-slate-800', 'text-white', 'border-slate-600');
+                    el.classList.add('bg-white', 'text-slate-900', 'border-slate-300');
+                }
+            });
+
+            document.querySelectorAll('.theme-muted').forEach(el => {
+                if (isDark) {
+                    el.classList.remove('text-slate-500', 'text-slate-600', 'text-slate-700');
+                    el.classList.add('text-slate-400');
+                } else {
+                    el.classList.remove('text-slate-400');
+                    el.classList.add('text-slate-600');
+                }
+            });
+
+            document.getElementById('headerSubtitle').className = isDark
+                ? 'text-[11px] text-slate-400 font-bold truncate'
+                : 'text-[11px] text-slate-600 font-bold truncate';
+            document.getElementById('presetLabel').className = isDark
+                ? 'text-xs font-black text-slate-300 flex items-center gap-1'
+                : 'text-xs font-black text-slate-700 flex items-center gap-1';
+
+            renderPresets();
+            renderMappingTable();
+        }
+
+        /**
+         * 展開 / 收合面板
+         */
+        function togglePanel(panelId) {
+            const el = document.getElementById(panelId);
+            const isHidden = el.classList.contains('hidden');
+            if (isHidden) {
+                el.classList.remove('hidden');
+                if (panelId === 'colorCodePanel') {
+                    document.getElementById('colorPanelArrow').textContent = '收合 ▲';
+                } else if (panelId === 'configPanel') {
+                    document.getElementById('configToggleText').textContent = '收合接續參數 ▲';
+                }
+            } else {
+                el.classList.add('hidden');
+                if (panelId === 'colorCodePanel') {
+                    document.getElementById('colorPanelArrow').textContent = '展開 ▼';
+                } else if (panelId === 'configPanel') {
+                    document.getElementById('configToggleText').textContent = '展開接續參數 ▼';
+                }
+            }
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toastMsg');
+            document.getElementById('toastText').textContent = msg;
+            toast.classList.remove('opacity-0');
+            toast.classList.add('opacity-100');
+
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0');
+            }, 2400);
+        }
+
+        /**
+         * 全面刷新介面狀態
+         */
+        function updateAllUI() {
+            const info = getEffectiveMappingInfo();
+            const isUserToCo = state.direction === 'userToCo';
+
+            // 檢查區間長度是否一致並顯示提醒
+            const mismatchAlert = document.getElementById('spanMismatchAlert');
+            if (info.isMismatch) {
+                mismatchAlert.classList.remove('hidden');
+                document.getElementById('spanMismatchText').textContent =
+                    `⚠️ 局端(${info.coSpan}芯) 與 用戶端(${info.userSpan}芯) 區間長度不同，目前以較小長度（前 ${info.effectiveLen} 芯）對齊轉換。`;
+            } else {
+                mismatchAlert.classList.add('hidden');
+            }
+
+            // 更新目前對接摘要列與雙向按鈕
+            document.getElementById('activeRuleSummary').innerHTML = isUserToCo
+                ? `用戶端 ${state.userTotal}c(${state.userStart}-${info.effectiveUserEnd}) <span class="text-amber-500 mx-1">➔</span> 局端 ${state.coTotal}c(${state.coStart}-${info.effectiveCoEnd})`
+                : `局端 ${state.coTotal}c(${state.coStart}-${info.effectiveCoEnd}) <span class="text-amber-500 mx-1">➔</span> 用戶端 ${state.userTotal}c(${state.userStart}-${info.effectiveUserEnd})`;
+
+            document.getElementById('directionLabel').textContent = isUserToCo ? '用戶端 ➔ 局端' : '局端 ➔ 用戶端';
+
+            renderPresets();
+            render216CustomEditor();
+            populateCoTubeFilter();
+            calculateAndRenderResult();
+            renderMappingTable();
+        }
+
+        /**
+         * =========================================================================
+         * PWA 離線快取引擎、動態雙尺寸圖示生成與安裝輔助模組
+         * =========================================================================
+         */
+        let deferredInstallPrompt = null;
+
+        /**
+         * 使用 HTML5 Canvas 動態繪製高解析度光纖熔接專屬 PNG 圖示 (192x192 & 512x512)
+         */
+        function generateFiberAppIconDataUrl(size) {
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+
+            // 圓角深色背景
+            const radius = size * 0.22;
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.moveTo(radius, 0);
+            ctx.lineTo(size - radius, 0);
+            ctx.quadraticCurveTo(size, 0, size, radius);
+            ctx.lineTo(size, size - radius);
+            ctx.quadraticCurveTo(size, size, size - radius, size);
+            ctx.lineTo(radius, size);
+            ctx.quadraticCurveTo(0, size, 0, size - radius);
+            ctx.lineTo(0, radius);
+            ctx.quadraticCurveTo(0, 0, radius, 0);
+            ctx.closePath();
+            ctx.fill();
+
+            // 外圍琥珀金邊框
+            ctx.lineWidth = size * 0.035;
+            ctx.strokeStyle = '#f59e0b';
+            ctx.stroke();
+
+            // 繪製代表光纖 6 色束管的色環（藍、黃、綠、紅、紫、水藍）
+            const fiberColors = ['#1D4ED8', '#FACC15', '#15803D', '#DC2626', '#7E22CE', '#38BDF8'];
+            const cx = size * 0.5;
+            const cy = size * 0.44;
+            const ringR = size * 0.23;
+            const dotR = size * 0.068;
+
+            fiberColors.forEach((hex, idx) => {
+                const angle = (-90 + idx * 60) * (Math.PI / 180);
+                const x = cx + ringR * Math.cos(angle);
+                const y = cy + ringR * Math.sin(angle);
+                ctx.beginPath();
+                ctx.arc(x, y, dotR, 0, Math.PI * 2);
+                ctx.fillStyle = hex;
+                ctx.fill();
+                ctx.lineWidth = size * 0.015;
+                ctx.strokeStyle = '#ffffff';
+                ctx.stroke();
+            });
+
+            // 中心白色光點
+            ctx.beginPath();
+            ctx.arc(cx, cy, dotR * 0.85, 0, Math.PI * 2);
+            ctx.fillStyle = '#f8fafc';
+            ctx.fill();
+
+            // 底部文字標示 "FIBER"
+            ctx.fillStyle = '#fbbf24';
+            ctx.font = `900 ${Math.round(size * 0.14)}px "JetBrains Mono", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('FIBER', cx, size * 0.83);
+
+            return canvas.toDataURL('image/png');
+        }
+
+        /**
+         * 初始化動態 PWA Manifest 與 Service Worker 離線快取
+         */
+        function initPwaSupport() {
+            try {
+                const icon192 = generateFiberAppIconDataUrl(192);
+                const icon512 = generateFiberAppIconDataUrl(512);
+
+                // 設定 Favicon 與 Apple Touch Icon
+                document.getElementById('faviconLink').href = icon192;
+                document.getElementById('appleTouchIconLink').href = icon192;
+                const modalIcon = document.getElementById('modalAppIconPreview');
+                if (modalIcon) modalIcon.src = icon192;
+
+                // 動態建立 Web App Manifest JSON Blob
+                const manifestObj = {
+                    name: '光纖不同芯線接續快速轉換小工具',
+                    short_name: '光纖芯線轉換',
+                    description: '台灣電信12色碼與216c/96c/48c光纖熔接快速轉換離線工具',
+                    start_url: window.location.href,
+                    display: 'standalone',
+                    orientation: 'portrait',
+                    background_color: '#090d16',
+                    theme_color: '#090d16',
+                    icons: [
+                        { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+                        { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+                    ]
+                };
+                const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+                document.getElementById('pwaManifestLink').href = URL.createObjectURL(manifestBlob);
+
+                // 監聽瀏覽器原生 PWA 安裝事件 (Chrome / Edge / Android)
+                window.addEventListener('beforeinstallprompt', (e) => {
+                    e.preventDefault();
+                    deferredInstallPrompt = e;
+                    document.getElementById('pwaBtnText').textContent = '一鍵安裝';
+                    document.getElementById('nativeInstallBanner').classList.remove('hidden');
+                });
+
+                window.addEventListener('appinstalled', () => {
+                    deferredInstallPrompt = null;
+                    document.getElementById('pwaBtnText').textContent = '已安裝';
+                    document.getElementById('nativeInstallBanner').classList.add('hidden');
+                    showToast('已成功安裝「光纖芯線轉換」到桌面！');
+                });
+
+                // 註冊 Service Worker 實現 100% 離線快取 (僅在支援且為 http/https 環境下啟動)
+                if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+                    const swCode = `
+                        const CACHE_NAME = 'tw-fiber-splice-offline-v1';
+                        const ASSETS = [self.location.href];
+
+                        self.addEventListener('install', (event) => {
+                            self.skipWaiting();
+                            event.waitUntil(
+                                caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).catch(() => {})
+                            );
+                        });
+
+                        self.addEventListener('activate', (event) => {
+                            event.waitUntil(self.clients.claim());
+                        });
+
+                        self.addEventListener('fetch', (event) => {
+                            if (event.request.method !== 'GET') return;
+                            event.respondWith(
+                                caches.match(event.request).then((cached) => {
+                                    const networkFetch = fetch(event.request).then((response) => {
+                                        if (response && response.status === 200) {
+                                            const copy = response.clone();
+                                            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+                                        }
+                                        return response;
+                                    }).catch(() => cached);
+                                    return cached || networkFetch;
+                                })
+                            );
+                        });
+                    `;
+                    const swBlob = new Blob([swCode], { type: 'application/javascript' });
+                    const swUrl = URL.createObjectURL(swBlob);
+                    navigator.serviceWorker.register(swUrl).then(() => {
+                        updateNetworkStatusBadge();
+                    }).catch(() => {
+                        // 若在單一本地檔案預覽受限，仍可透過 localStorage 離線運作
+                        updateNetworkStatusBadge();
+                    });
+                } else {
+                    updateNetworkStatusBadge();
+                }
+
+                window.addEventListener('online', updateNetworkStatusBadge);
+                window.addEventListener('offline', updateNetworkStatusBadge);
+            } catch (err) {
+                // 確保不影響主功能運作
+            }
+        }
+
+        function updateNetworkStatusBadge() {
+            const dot = document.getElementById('pwaStatusDot');
+            const btnText = document.getElementById('pwaBtnText');
+            if (!navigator.onLine) {
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+                if (btnText && !deferredInstallPrompt) btnText.textContent = '離線中';
+            } else {
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+                if (btnText && !deferredInstallPrompt) btnText.textContent = '安裝App';
+            }
+        }
+
+        function handlePwaInstallClick() {
+            if (deferredInstallPrompt) {
+                triggerNativeInstallPrompt();
+            } else {
+                document.getElementById('pwaHelpModal').classList.remove('hidden');
+            }
+        }
+
+        async function triggerNativeInstallPrompt() {
+            if (!deferredInstallPrompt) return;
+            deferredInstallPrompt.prompt();
+            const { outcome } = await deferredInstallPrompt.userChoice;
+            if (outcome === 'accepted') {
+                deferredInstallPrompt = null;
+                closePwaModal();
+            }
+        }
+
+        function closePwaModal() {
+            document.getElementById('pwaHelpModal').classList.add('hidden');
+        }
+
+        // 頁面載入完成後初始化
+        window.onload = function() {
+            loadStateFromLocalStorage();
+            document.getElementById('coreInput').value = state.currentInput;
+            syncFormInputs();
+            renderColorCodeGrid();
+            applyThemeStyles();
+            updateAllUI();
+            initPwaSupport();
+        };
+    </script>
+</body>
+</html>
